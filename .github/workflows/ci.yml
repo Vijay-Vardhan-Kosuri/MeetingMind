@@ -53,13 +53,11 @@ jobs:
         image: mysql:8.0
         env:
           MYSQL_DATABASE: meetingmind_test
-          MYSQL_ROOT_PASSWORD: rootpassword
-          MYSQL_USER: meetingmind
-          MYSQL_PASSWORD: testpassword
+          MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
         ports:
           - 3306:3306
         options: >-
-          --health-cmd="mysqladmin ping -h localhost -u root -prootpassword"
+          --health-cmd="mysqladmin ping -h localhost -u root"
           --health-interval=10s
           --health-timeout=5s
           --health-retries=10
@@ -100,7 +98,7 @@ jobs:
           DB_ENGINE: mysql
           DB_NAME: meetingmind_test
           DB_USER: root
-          DB_PASSWORD: rootpassword
+          DB_PASSWORD: ""
           DB_HOST: 127.0.0.1
           DB_PORT: 3306
           REDIS_URL: redis://127.0.0.1:6379/0
@@ -116,7 +114,7 @@ jobs:
           DB_ENGINE: mysql
           DB_NAME: meetingmind_test
           DB_USER: root
-          DB_PASSWORD: rootpassword
+          DB_PASSWORD: ""
           DB_HOST: 127.0.0.1
           DB_PORT: 3306
           REDIS_URL: redis://127.0.0.1:6379/0

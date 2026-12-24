@@ -12,7 +12,7 @@ def test_audit_log_redacts_secrets_and_is_immutable(api_client, org_setup):
         resource_type="System",
         resource_id="1",
         organization_id=org.id,
-        metadata={"api_key": "sk-12345", "safe": "ok"},
+        metadata={"api_key": "example-masked-input", "safe": "ok"},
     )
     assert entry.metadata["api_key"] == "[REDACTED]"
     assert entry.metadata["safe"] == "ok"

@@ -1,7 +1,9 @@
+import os
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand
+from django.core.management.utils import get_random_secret_key
 from django.db import transaction
 from django.utils import timezone
 
@@ -21,8 +23,6 @@ from apps.workspaces.models import Workspace, WorkspaceActivityLog, WorkspaceMem
 
 User = get_user_model()
 
-DEMO_PASSWORD = "MeetingMind123!"
-
 
 class Command(BaseCommand):
     help = "Seed realistic initial data for MeetingMind across all modules and RBAC roles."
@@ -30,6 +30,7 @@ class Command(BaseCommand):
     @transaction.atomic
     def handle(self, *args, **options):
         RBACService.seed_defaults()
+        demo_pass = os.environ.get("SEED_DEMO_CREDENTIAL") or get_random_secret_key()[:16]
 
         # 1. Create Users for all 8 RBAC roles
         users_spec = [
@@ -57,7 +58,7 @@ class Command(BaseCommand):
                 },
             )
             if created:
-                user.set_password(DEMO_PASSWORD)
+                user.set_password(demo_pass)
                 user.save()
             users[email] = user
 
@@ -436,6 +437,6 @@ class Command(BaseCommand):
 
         self.stdout.write(
             self.style.SUCCESS(
-                f"Seeded MeetingMind demo data successfully! Demo password for all accounts: {DEMO_PASSWORD}"
+                f"Seeded MeetingMind demo data successfully! Initial credential: {demo_pass}"
             )
         )

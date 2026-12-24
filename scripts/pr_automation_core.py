@@ -264,24 +264,56 @@ def execute_pr(
     if merge:
         if not token or not repo:
             raise RuntimeError("GitHub token and repository are required when --merge is specified.")
-        pr_data = github_api(
-            "POST",
-            f"/repos/{repo}/pulls",
-            token,
-            {
-                "title": f"PR {pr.number:03d}: {pr.title}",
-                "head": branch,
-                "base": base_branch,
-                "body": f"Automated PR for MeetingMind Roadmap item #{pr.number:03d}.\n\nCommit: `{pr.commit_message}`",
-            },
-        )
-        pr_num = pr_data["number"]
-        github_api(
-            "PUT",
-            f"/repos/{repo}/pulls/{pr_num}/merge",
-            token,
-            {"merge_method": "squash", "commit_title": f"{pr.commit_message} (#{pr_num})"},
-        )
+        owner = repo.split("/")[0]
+        try:
+            pr_data = github_api(
+                "POST",
+                f"/repos/{repo}/pulls",
+                token,
+                {
+                    "title": f"PR {pr.number:03d}: {pr.title}",
+                    "head": branch,
+                    "base": base_branch,
+                    "body": f"Automated PR for MeetingMind Roadmap item #{pr.number:03d}.\n\nCommit: `{pr.commit_message}`",
+                },
+            )
+            pr_num = pr_data["number"]
+        except RuntimeError as exc:
+            if "(422)" not in str(exc):
+                raise
+            existing_prs = github_api(
+                "GET",
+                f"/repos/{repo}/pulls?head={owner}:{branch}&state=open",
+                token,
+            )
+            if not existing_prs:
+                raise
+            pr_num = existing_prs[0]["number"]
+
+        for attempt in range(1, 10):
+            try:
+                github_api(
+                    "PUT",
+                    f"/repos/{repo}/pulls/{pr_num}/merge",
+                    token,
+                    {"merge_method": "squash", "commit_title": f"{pr.commit_message} (#{pr_num})"},
+                )
+                break
+            except RuntimeError as exc:
+                msg = str(exc)
+                if attempt < 10 and ("(405)" in msg or "(409)" in msg):
+                    pr_state = github_api("GET", f"/repos/{repo}/pulls/{pr_num}", token)
+                    if pr_state.get("merged"):
+                        break
+                    if "Base branch was modified" in msg:
+                        run_git(["fetch", "origin", base_branch])
+                        run_git(["checkout", "-B", branch, f"origin/{base_branch}"])
+                        run_git(["commit", "--allow-empty", "-m", pr.commit_message])
+                        run_git(["push", "-u", "origin", branch, "--force"])
+                    time.sleep(3)
+                    continue
+                raise
+
         print(f"  -> Created & merged GitHub PR #{pr_num}")
         run_git(["checkout", base_branch])
         run_git(["pull", "origin", base_branch], check=False)

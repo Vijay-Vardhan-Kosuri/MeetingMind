@@ -249,7 +249,17 @@ def execute_pr(
         )
 
     if push:
-        run_git(["push", "-u", "origin", branch, "--force-with-lease"])
+        for push_attempt in range(1, 4):
+            try:
+                run_git(["push", "-u", "origin", branch, "--force"])
+                break
+            except subprocess.CalledProcessError as exc:
+                err_msg = (exc.stderr or exc.stdout or "").strip()
+                if push_attempt < 3:
+                    print(f"  [retry {push_attempt}/3] git push failed: {err_msg}")
+                    time.sleep(2 * push_attempt)
+                    continue
+                raise RuntimeError(f"git push failed for {branch}: {err_msg}") from exc
 
     if merge:
         if not token or not repo:
